@@ -1,0 +1,1093 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Vrynt Dialer</title>
+  <script src="https://cdn.jsdelivr.net/npm/@twilio/voice-sdk@2.11.3/dist/twilio.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-0: #06060a;
+      --bg-1: #0e0e14;
+      --bg-2: #17171f;
+      --bg-3: #1f1f2a;
+      --border: rgba(255, 255, 255, 0.06);
+      --border-strong: rgba(255, 255, 255, 0.12);
+      --text-0: #ffffff;
+      --text-1: #d4d4d8;
+      --text-2: #a1a1aa;
+      --text-3: #71717a;
+      --accent: #a78bfa;
+      --accent-2: #22d3ee;
+      --accent-glow: rgba(167, 139, 250, 0.4);
+      --success: #4ade80;
+      --danger: #f87171;
+      --warn: #fbbf24;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { height: 100%; overflow: hidden; }
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: var(--bg-0);
+      color: var(--text-0);
+      -webkit-font-smoothing: antialiased;
+      overflow: hidden;
+    }
+    button, input { font-family: inherit; }
+
+    /* ---------- Animated background ---------- */
+    .bg {
+      position: fixed; inset: 0; z-index: -1; overflow: hidden;
+      background: var(--bg-0);
+    }
+    .bg::before, .bg::after {
+      content: ''; position: absolute; width: 60vmax; height: 60vmax;
+      border-radius: 50%; filter: blur(120px); opacity: 0.35;
+    }
+    .bg::before {
+      background: radial-gradient(circle, #7c3aed 0%, transparent 60%);
+      top: -20vmax; left: -20vmax;
+      animation: drift1 25s ease-in-out infinite;
+    }
+    .bg::after {
+      background: radial-gradient(circle, #0891b2 0%, transparent 60%);
+      bottom: -20vmax; right: -20vmax;
+      animation: drift2 30s ease-in-out infinite;
+    }
+    @keyframes drift1 {
+      0%, 100% { transform: translate(0, 0) scale(1); }
+      50% { transform: translate(20vmax, 15vmax) scale(1.1); }
+    }
+    @keyframes drift2 {
+      0%, 100% { transform: translate(0, 0) scale(1); }
+      50% { transform: translate(-20vmax, -15vmax) scale(1.15); }
+    }
+
+    /* ---------- Login screen ---------- */
+    .login-wrap {
+      position: fixed; inset: 0;
+      display: flex; align-items: center; justify-content: center;
+      padding: 24px;
+      animation: fadeIn 0.5s ease;
+    }
+    .login-card {
+      width: 100%; max-width: 400px;
+      background: rgba(23, 23, 31, 0.7);
+      backdrop-filter: blur(20px) saturate(180%);
+      -webkit-backdrop-filter: blur(20px) saturate(180%);
+      border: 1px solid var(--border-strong);
+      border-radius: 20px;
+      padding: 36px 32px;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+      animation: slideUp 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .brand {
+      display: flex; align-items: center; gap: 10px; margin-bottom: 28px;
+    }
+    .brand-mark {
+      width: 36px; height: 36px; border-radius: 10px;
+      background: linear-gradient(135deg, var(--accent) 0%, var(--accent-2) 100%);
+      display: flex; align-items: center; justify-content: center;
+      box-shadow: 0 8px 20px var(--accent-glow);
+    }
+    .brand-mark svg { width: 20px; height: 20px; fill: white; }
+    .brand-text { font-size: 20px; font-weight: 700; letter-spacing: -0.02em; }
+    .brand-sub { font-size: 11px; color: var(--text-3); text-transform: uppercase; letter-spacing: 0.15em; margin-top: 2px; }
+
+    .field { margin-bottom: 14px; }
+    .field label {
+      display: block; font-size: 11px; color: var(--text-3);
+      text-transform: uppercase; letter-spacing: 0.1em; margin-bottom: 6px;
+      font-weight: 500;
+    }
+    .field input {
+      width: 100%; padding: 12px 14px;
+      background: rgba(6, 6, 10, 0.6);
+      border: 1px solid var(--border);
+      border-radius: 10px; color: var(--text-0); font-size: 14px;
+      transition: all 0.2s;
+    }
+    .field input:focus {
+      outline: none; border-color: var(--accent);
+      box-shadow: 0 0 0 3px var(--accent-glow);
+      background: rgba(6, 6, 10, 0.9);
+    }
+
+    .btn-primary {
+      width: 100%; padding: 13px; margin-top: 8px;
+      background: linear-gradient(135deg, var(--accent) 0%, var(--accent-2) 100%);
+      border: none; border-radius: 10px; color: white;
+      font-size: 14px; font-weight: 600;
+      cursor: pointer; letter-spacing: 0.01em;
+      transition: all 0.2s;
+      box-shadow: 0 8px 20px var(--accent-glow);
+    }
+    .btn-primary:hover { transform: translateY(-1px); box-shadow: 0 12px 28px var(--accent-glow); }
+    .btn-primary:active { transform: translateY(0); }
+    .btn-primary:disabled { opacity: 0.6; cursor: not-allowed; transform: none; }
+
+    .err-msg {
+      margin-top: 14px; padding: 10px 12px;
+      background: rgba(239, 68, 68, 0.1);
+      border: 1px solid rgba(239, 68, 68, 0.2);
+      border-radius: 8px;
+      color: var(--danger); font-size: 13px;
+      display: none;
+    }
+    .err-msg.show { display: block; animation: shake 0.4s; }
+
+    /* ---------- App shell ---------- */
+    .app {
+      display: none; height: 100vh;
+      grid-template-rows: 60px 1fr;
+    }
+    .app.show { display: grid; animation: fadeIn 0.4s ease; }
+
+    .topbar {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 0 20px;
+      background: rgba(14, 14, 20, 0.7);
+      backdrop-filter: blur(20px);
+      border-bottom: 1px solid var(--border);
+    }
+    .topbar-left { display: flex; align-items: center; gap: 12px; }
+    .status-pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 4px 10px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      font-size: 11px; color: var(--text-2);
+      font-weight: 500;
+    }
+    .status-dot {
+      width: 6px; height: 6px; border-radius: 50%;
+      background: var(--text-3);
+    }
+    .status-pill.ready .status-dot { background: var(--success); box-shadow: 0 0 8px var(--success); animation: pulse 2s infinite; }
+    .status-pill.calling .status-dot { background: var(--warn); box-shadow: 0 0 8px var(--warn); animation: pulse 0.8s infinite; }
+    .status-pill.in-call .status-dot { background: var(--accent-2); box-shadow: 0 0 8px var(--accent-2); animation: pulse 1.5s infinite; }
+    .status-pill.error .status-dot { background: var(--danger); box-shadow: 0 0 8px var(--danger); }
+
+    .user-chip {
+      display: flex; align-items: center; gap: 10px;
+      padding: 4px 8px 4px 4px;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .user-chip:hover { background: rgba(255, 255, 255, 0.06); }
+    .avatar {
+      width: 28px; height: 28px; border-radius: 50%;
+      background: linear-gradient(135deg, var(--accent) 0%, var(--accent-2) 100%);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 12px; font-weight: 600;
+    }
+    .user-name { font-size: 13px; font-weight: 500; padding-right: 4px; }
+
+    /* ---------- Main grid ---------- */
+    .main {
+      display: grid;
+      grid-template-columns: minmax(340px, 420px) 1fr;
+      gap: 20px;
+      padding: 20px;
+      overflow: hidden;
+    }
+    @media (max-width: 900px) {
+      .main { grid-template-columns: 1fr; overflow-y: auto; }
+    }
+
+    .panel {
+      background: rgba(23, 23, 31, 0.6);
+      backdrop-filter: blur(20px) saturate(180%);
+      -webkit-backdrop-filter: blur(20px) saturate(180%);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 24px;
+      display: flex; flex-direction: column;
+      overflow: hidden;
+    }
+
+    /* ---------- Dialer ---------- */
+    .display {
+      background: rgba(6, 6, 10, 0.7);
+      border-radius: 14px;
+      padding: 20px;
+      min-height: 84px;
+      display: flex; align-items: center; justify-content: center;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 26px; font-weight: 500;
+      letter-spacing: 1px; text-align: center;
+      margin-bottom: 20px;
+      border: 1px solid var(--border);
+      transition: border-color 0.2s;
+      cursor: text;
+      word-break: break-all;
+    }
+    .display:hover { border-color: var(--border-strong); }
+    .display.empty { color: var(--text-3); font-size: 15px; letter-spacing: 0; font-family: inherit; font-weight: 400; }
+
+    .keypad {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+    .key {
+      position: relative;
+      padding: 16px;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      color: var(--text-0);
+      cursor: pointer;
+      transition: all 0.15s;
+      font-family: inherit;
+      overflow: hidden;
+    }
+    .key:hover { background: rgba(255, 255, 255, 0.06); border-color: var(--border-strong); transform: translateY(-1px); }
+    .key:active { transform: translateY(0) scale(0.97); }
+    .key .num { display: block; font-size: 22px; font-weight: 500; }
+    .key .letters { display: block; font-size: 10px; color: var(--text-3); margin-top: 2px; letter-spacing: 2px; }
+    .key .ripple {
+      position: absolute; border-radius: 50%;
+      background: var(--accent-glow);
+      transform: scale(0); animation: ripple 0.6s ease-out;
+      pointer-events: none;
+    }
+    @keyframes ripple {
+      to { transform: scale(3); opacity: 0; }
+    }
+
+    .actions { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: center; }
+    .btn-icon {
+      width: 48px; height: 48px;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      color: var(--text-1);
+      cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      transition: all 0.15s;
+    }
+    .btn-icon:hover:not(:disabled) { background: rgba(255, 255, 255, 0.06); }
+    .btn-icon:disabled { opacity: 0.35; cursor: not-allowed; }
+    .btn-icon svg { width: 18px; height: 18px; }
+
+    .btn-call {
+      height: 48px;
+      background: linear-gradient(135deg, #22c55e 0%, #16a34a 100%);
+      border: none; border-radius: 12px;
+      color: white; font-size: 15px; font-weight: 600;
+      cursor: pointer;
+      display: flex; align-items: center; justify-content: center; gap: 8px;
+      transition: all 0.2s;
+      box-shadow: 0 6px 20px rgba(34, 197, 94, 0.3);
+    }
+    .btn-call:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 10px 28px rgba(34, 197, 94, 0.4); }
+    .btn-call:active { transform: translateY(0); }
+    .btn-call:disabled { opacity: 0.35; cursor: not-allowed; transform: none; box-shadow: none; }
+    .btn-call svg { width: 16px; height: 16px; fill: white; }
+    .btn-hangup {
+      background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
+      box-shadow: 0 6px 20px rgba(239, 68, 68, 0.3);
+    }
+    .btn-hangup:hover:not(:disabled) { box-shadow: 0 10px 28px rgba(239, 68, 68, 0.4); }
+
+    .paste-hint {
+      text-align: center; font-size: 11px; color: var(--text-3);
+      margin-top: 12px;
+    }
+    .paste-hint kbd {
+      display: inline-block; padding: 1px 5px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid var(--border-strong);
+      border-radius: 4px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 10px;
+    }
+
+    /* ---------- Right panel (tabs) ---------- */
+    .tabs {
+      display: flex; gap: 4px;
+      background: rgba(6, 6, 10, 0.4);
+      padding: 4px; border-radius: 10px;
+      margin-bottom: 16px;
+    }
+    .tab {
+      flex: 1; padding: 8px 12px;
+      background: transparent; border: none; color: var(--text-2);
+      border-radius: 8px; cursor: pointer; font-size: 13px; font-weight: 500;
+      transition: all 0.15s;
+    }
+    .tab:hover { color: var(--text-0); }
+    .tab.active {
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--text-0);
+    }
+
+    .tab-content { flex: 1; overflow-y: auto; padding-right: 4px; }
+    .tab-content::-webkit-scrollbar { width: 6px; }
+    .tab-content::-webkit-scrollbar-track { background: transparent; }
+    .tab-content::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 3px; }
+
+    .list-item {
+      display: flex; align-items: center; gap: 12px;
+      padding: 12px;
+      border-radius: 10px;
+      transition: background 0.15s;
+      cursor: pointer;
+      margin-bottom: 4px;
+    }
+    .list-item:hover { background: rgba(255, 255, 255, 0.04); }
+    .list-item .item-icon {
+      width: 36px; height: 36px; border-radius: 10px;
+      background: rgba(255, 255, 255, 0.05);
+      display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0;
+    }
+    .list-item .item-icon svg { width: 16px; height: 16px; fill: var(--text-2); }
+    .list-item.completed .item-icon svg { fill: var(--success); }
+    .list-item.failed .item-icon svg { fill: var(--danger); }
+    .list-item .item-body { flex: 1; min-width: 0; }
+    .list-item .item-primary {
+      font-size: 14px; font-weight: 500;
+      font-family: 'JetBrains Mono', monospace;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .list-item .item-secondary {
+      font-size: 11px; color: var(--text-3); margin-top: 2px;
+      display: flex; gap: 8px; align-items: center;
+    }
+    .list-item .item-actions {
+      display: flex; gap: 4px; opacity: 0; transition: opacity 0.15s;
+    }
+    .list-item:hover .item-actions { opacity: 1; }
+    .item-btn {
+      width: 30px; height: 30px; border-radius: 8px;
+      background: rgba(255, 255, 255, 0.05); border: none; color: var(--text-1);
+      cursor: pointer; display: flex; align-items: center; justify-content: center;
+    }
+    .item-btn:hover { background: rgba(255, 255, 255, 0.1); }
+    .item-btn svg { width: 14px; height: 14px; }
+
+    .empty-state {
+      text-align: center; padding: 48px 20px;
+      color: var(--text-3);
+    }
+    .empty-state svg { width: 36px; height: 36px; margin-bottom: 12px; opacity: 0.4; }
+    .empty-state h3 { font-size: 14px; font-weight: 500; color: var(--text-2); margin-bottom: 4px; }
+    .empty-state p { font-size: 12px; }
+
+    .tab-header {
+      display: flex; align-items: center; justify-content: space-between;
+      margin-bottom: 12px;
+    }
+    .tab-header h2 { font-size: 13px; color: var(--text-3); text-transform: uppercase; letter-spacing: 0.1em; font-weight: 500; }
+    .btn-add {
+      padding: 6px 12px;
+      background: rgba(167, 139, 250, 0.1);
+      border: 1px solid rgba(167, 139, 250, 0.2);
+      border-radius: 8px; color: var(--accent);
+      font-size: 12px; font-weight: 500; cursor: pointer;
+      transition: all 0.15s;
+    }
+    .btn-add:hover { background: rgba(167, 139, 250, 0.15); }
+
+    /* ---------- Modal ---------- */
+    .modal-backdrop {
+      position: fixed; inset: 0; z-index: 100;
+      background: rgba(0, 0, 0, 0.6);
+      backdrop-filter: blur(8px);
+      display: none;
+      align-items: center; justify-content: center;
+      padding: 20px;
+    }
+    .modal-backdrop.show { display: flex; animation: fadeIn 0.2s; }
+    .modal {
+      background: var(--bg-2);
+      border: 1px solid var(--border-strong);
+      border-radius: 16px;
+      padding: 24px;
+      width: 100%; max-width: 380px;
+      animation: slideUp 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .modal h3 { font-size: 16px; margin-bottom: 16px; }
+    .modal-actions { display: flex; gap: 8px; margin-top: 20px; }
+    .btn-secondary {
+      flex: 1; padding: 10px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid var(--border);
+      border-radius: 8px; color: var(--text-1);
+      font-size: 13px; font-weight: 500; cursor: pointer;
+    }
+    .btn-secondary:hover { background: rgba(255, 255, 255, 0.08); }
+
+    /* ---------- Toast ---------- */
+    .toast {
+      position: fixed; bottom: 24px; left: 50%;
+      transform: translateX(-50%) translateY(100px);
+      background: var(--bg-2);
+      border: 1px solid var(--border-strong);
+      color: var(--text-0);
+      padding: 10px 16px;
+      border-radius: 10px;
+      font-size: 13px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
+      z-index: 200;
+      opacity: 0;
+      transition: all 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .toast.show { transform: translateX(-50%) translateY(0); opacity: 1; }
+
+    /* ---------- Animations ---------- */
+    @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+    @keyframes slideUp {
+      from { opacity: 0; transform: translateY(20px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      25% { transform: translateX(-6px); }
+      75% { transform: translateX(6px); }
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.5; }
+    }
+  </style>
+</head>
+<body>
+  <div class="bg"></div>
+
+  <!-- ================= LOGIN SCREEN ================= -->
+  <div id="login" class="login-wrap">
+    <div class="login-card">
+      <div class="brand">
+        <div class="brand-mark">
+          <svg viewBox="0 0 24 24"><path d="M20 15.5c-1.2 0-2.4-.2-3.6-.6-.3-.1-.7 0-1 .2l-2.2 2.2c-2.8-1.4-5.1-3.8-6.6-6.6l2.2-2.2c.3-.3.4-.7.2-1-.3-1.1-.5-2.3-.5-3.5 0-.6-.4-1-1-1H4c-.6 0-1 .4-1 1 0 9.4 7.6 17 17 17 .6 0 1-.4 1-1v-3.5c0-.6-.4-1-1-1z"/></svg>
+        </div>
+        <div>
+          <div class="brand-text">Vrynt Dialer</div>
+          <div class="brand-sub">Sign in</div>
+        </div>
+      </div>
+
+      <form id="loginForm">
+        <div class="field">
+          <label for="loginUser">Username</label>
+          <input id="loginUser" type="text" autocomplete="username" required />
+        </div>
+        <div class="field">
+          <label for="loginPass">Password</label>
+          <input id="loginPass" type="password" autocomplete="current-password" required />
+        </div>
+        <button type="submit" class="btn-primary" id="loginBtn">Sign In</button>
+        <div id="loginErr" class="err-msg"></div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ================= APP ================= -->
+  <div id="app" class="app">
+    <div class="topbar">
+      <div class="topbar-left">
+        <div class="brand">
+          <div class="brand-mark">
+            <svg viewBox="0 0 24 24"><path d="M20 15.5c-1.2 0-2.4-.2-3.6-.6-.3-.1-.7 0-1 .2l-2.2 2.2c-2.8-1.4-5.1-3.8-6.6-6.6l2.2-2.2c.3-.3.4-.7.2-1-.3-1.1-.5-2.3-.5-3.5 0-.6-.4-1-1-1H4c-.6 0-1 .4-1 1 0 9.4 7.6 17 17 17 .6 0 1-.4 1-1v-3.5c0-.6-.4-1-1-1z"/></svg>
+          </div>
+          <div class="brand-text">Vrynt</div>
+        </div>
+        <div id="statusPill" class="status-pill">
+          <span class="status-dot"></span>
+          <span id="statusText">Connecting...</span>
+        </div>
+      </div>
+      <div class="user-chip" id="logoutBtn" title="Sign out">
+        <div class="avatar" id="avatar">?</div>
+        <span class="user-name" id="userName">—</span>
+      </div>
+    </div>
+
+    <div class="main">
+      <!-- Left panel: dialer -->
+      <div class="panel">
+        <div id="display" class="display empty">Enter or paste a number</div>
+        <div class="keypad" id="keypad"></div>
+        <div class="actions">
+          <button class="btn-icon" id="delBtn" title="Delete">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 4H8l-7 8 7 8h13a2 2 0 002-2V6a2 2 0 00-2-2z"/><line x1="18" y1="9" x2="12" y2="15"/><line x1="12" y1="9" x2="18" y2="15"/></svg>
+          </button>
+          <button class="btn-call" id="callBtn" disabled>
+            <svg viewBox="0 0 24 24"><path d="M20 15.5c-1.2 0-2.4-.2-3.6-.6-.3-.1-.7 0-1 .2l-2.2 2.2c-2.8-1.4-5.1-3.8-6.6-6.6l2.2-2.2c.3-.3.4-.7.2-1-.3-1.1-.5-2.3-.5-3.5 0-.6-.4-1-1-1H4c-.6 0-1 .4-1 1 0 9.4 7.6 17 17 17 .6 0 1-.4 1-1v-3.5c0-.6-.4-1-1-1z"/></svg>
+            <span>Call</span>
+          </button>
+          <button class="btn-call btn-hangup" id="hangupBtn" style="display:none;">
+            <svg viewBox="0 0 24 24"><path d="M12 9c-1.6 0-3.2.3-4.7.7v3.1c0 .4-.2.7-.6.9-1 .5-2 1.1-2.9 1.8-.2.2-.5.3-.8.3-.3 0-.6-.1-.8-.3l-2-2c-.2-.2-.3-.4-.3-.7 0-.3.1-.5.3-.7C3.8 9.5 7.7 8 12 8s8.2 1.5 11.7 3.9c.2.2.3.4.3.7 0 .3-.1.5-.3.7l-2 2c-.2.2-.5.3-.8.3-.3 0-.6-.1-.8-.3-.9-.7-1.9-1.3-2.9-1.8-.4-.2-.6-.5-.6-.9V9.7C15.2 9.3 13.6 9 12 9z"/></svg>
+            <span>End</span>
+          </button>
+          <button class="btn-icon" id="pasteBtn" title="Paste">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 4h2a2 2 0 012 2v14a2 2 0 01-2 2H6a2 2 0 01-2-2V6a2 2 0 012-2h2"/><rect x="8" y="2" width="8" height="4" rx="1" ry="1"/></svg>
+          </button>
+        </div>
+        <div class="paste-hint">Type, paste, or use <kbd>0-9</kbd> keys · <kbd>Enter</kbd> to call</div>
+      </div>
+
+      <!-- Right panel: recents + contacts -->
+      <div class="panel">
+        <div class="tabs">
+          <button class="tab active" data-tab="recents">Recent Calls</button>
+          <button class="tab" data-tab="contacts">Contacts</button>
+        </div>
+
+        <div class="tab-header">
+          <h2 id="tabTitle">Recent</h2>
+          <button id="addContactBtn" class="btn-add" style="display:none;">+ Add Contact</button>
+        </div>
+
+        <div class="tab-content" id="tabContent">
+          <div class="empty-state">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="10"/></svg>
+            <h3>Loading...</h3>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Contact modal -->
+  <div class="modal-backdrop" id="modal">
+    <div class="modal">
+      <h3>Add Contact</h3>
+      <div class="field">
+        <label>Name</label>
+        <input id="contactName" type="text" placeholder="Alice Smith" />
+      </div>
+      <div class="field">
+        <label>Phone Number</label>
+        <input id="contactPhone" type="text" placeholder="+13125551234" />
+      </div>
+      <div class="modal-actions">
+        <button class="btn-secondary" id="modalCancel">Cancel</button>
+        <button class="btn-primary" id="modalSave">Save</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    // ==================== STATE ====================
+    const state = {
+      token: localStorage.getItem('vrynt_token'),
+      user: null,
+      device: null,
+      deviceReady: false,
+      activeCall: null,
+      number: '',
+      currentTab: 'recents',
+      recents: [],
+      contacts: [],
+    };
+
+    // ==================== UTILITIES ====================
+    function $(id) { return document.getElementById(id); }
+
+    function cleanPhoneNumber(str) {
+      // Keep only digits, +, *, #
+      return String(str || '').replace(/[^\d+*#]/g, '');
+    }
+
+    function formatPhoneDisplay(num) {
+      // Simple US-style formatting for display (10 or 11 digits starting with 1)
+      const digits = num.replace(/\D/g, '');
+      if (num.startsWith('+1') && digits.length === 11) {
+        return `+1 (${digits.slice(1,4)}) ${digits.slice(4,7)}-${digits.slice(7)}`;
+      }
+      if (digits.length === 10 && !num.startsWith('+')) {
+        return `(${digits.slice(0,3)}) ${digits.slice(3,6)}-${digits.slice(6)}`;
+      }
+      return num;
+    }
+
+    function formatDuration(secs) {
+      if (!secs) return '';
+      const m = Math.floor(secs / 60);
+      const s = secs % 60;
+      return m > 0 ? `${m}m ${s}s` : `${s}s`;
+    }
+
+    function timeAgo(iso) {
+      const now = Date.now();
+      const then = new Date(iso).getTime();
+      const diff = Math.floor((now - then) / 1000);
+      if (diff < 60) return 'just now';
+      if (diff < 3600) return `${Math.floor(diff/60)}m ago`;
+      if (diff < 86400) return `${Math.floor(diff/3600)}h ago`;
+      return `${Math.floor(diff/86400)}d ago`;
+    }
+
+    function showToast(msg) {
+      const t = $('toast');
+      t.textContent = msg;
+      t.classList.add('show');
+      setTimeout(() => t.classList.remove('show'), 2200);
+    }
+
+    async function api(path, opts = {}) {
+      const headers = { 'Content-Type': 'application/json', ...(opts.headers || {}) };
+      if (state.token) headers.Authorization = 'Bearer ' + state.token;
+      const res = await fetch(path, { ...opts, headers });
+      const data = await res.json().catch(() => ({}));
+      if (res.status === 401) {
+        logout();
+        throw new Error('Session expired');
+      }
+      if (!res.ok) throw new Error(data.error || 'Request failed');
+      return data;
+    }
+
+    // ==================== LOGIN ====================
+    $('loginForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const btn = $('loginBtn');
+      const err = $('loginErr');
+      err.classList.remove('show');
+      btn.disabled = true;
+      btn.textContent = 'Signing in...';
+      try {
+        const data = await fetch('/api/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            username: $('loginUser').value,
+            password: $('loginPass').value,
+          }),
+        }).then(r => r.json().then(d => ({ ok: r.ok, d })));
+        if (!data.ok) throw new Error(data.d.error || 'Login failed');
+        state.token = data.d.token;
+        state.user = data.d.user;
+        localStorage.setItem('vrynt_token', state.token);
+        localStorage.setItem('vrynt_user', JSON.stringify(state.user));
+        enterApp();
+      } catch (e) {
+        err.textContent = e.message;
+        err.classList.add('show');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Sign In';
+      }
+    });
+
+    function logout() {
+      localStorage.removeItem('vrynt_token');
+      localStorage.removeItem('vrynt_user');
+      state.token = null;
+      state.user = null;
+      if (state.device) { try { state.device.destroy(); } catch(e){} }
+      state.device = null;
+      $('app').classList.remove('show');
+      $('login').style.display = 'flex';
+    }
+
+    $('logoutBtn').addEventListener('click', () => {
+      if (confirm('Sign out?')) logout();
+    });
+
+    // ==================== ENTER APP ====================
+    async function enterApp() {
+      const stored = localStorage.getItem('vrynt_user');
+      if (stored && !state.user) state.user = JSON.parse(stored);
+      if (!state.user) return;
+
+      $('login').style.display = 'none';
+      $('app').classList.add('show');
+
+      // Set user info
+      $('userName').textContent = state.user.display_name || state.user.username;
+      $('avatar').textContent = (state.user.display_name || state.user.username)[0].toUpperCase();
+
+      // Init Twilio device
+      await initDevice();
+
+      // Load data
+      loadRecents();
+      loadContacts();
+    }
+
+    // ==================== TWILIO DEVICE ====================
+    function setStatus(text, cls) {
+      $('statusText').textContent = text;
+      $('statusPill').className = 'status-pill ' + (cls || '');
+    }
+
+    async function initDevice() {
+      try {
+        setStatus('Getting token...', '');
+        const data = await api('/api/token');
+        state.device = new Twilio.Device(data.token, {
+          codecPreferences: ['opus', 'pcmu'],
+          logLevel: 'warn',
+        });
+        state.device.on('registered', () => {
+          state.deviceReady = true;
+          setStatus('Ready', 'ready');
+          updateCallButton();
+        });
+        state.device.on('error', (err) => setStatus('Error: ' + err.message, 'error'));
+        state.device.on('unregistered', () => {
+          state.deviceReady = false;
+          setStatus('Disconnected', '');
+        });
+        state.device.on('tokenWillExpire', async () => {
+          try {
+            const d = await api('/api/token');
+            state.device.updateToken(d.token);
+          } catch (e) { console.error(e); }
+        });
+        await state.device.register();
+      } catch (e) {
+        setStatus('Setup failed: ' + e.message, 'error');
+      }
+    }
+
+    // ==================== DIALER ====================
+    const keypadKeys = [
+      { d: '1', l: '' }, { d: '2', l: 'ABC' }, { d: '3', l: 'DEF' },
+      { d: '4', l: 'GHI' }, { d: '5', l: 'JKL' }, { d: '6', l: 'MNO' },
+      { d: '7', l: 'PQRS' }, { d: '8', l: 'TUV' }, { d: '9', l: 'WXYZ' },
+      { d: '*', l: '' }, { d: '0', l: '+' }, { d: '#', l: '' },
+    ];
+
+    function renderKeypad() {
+      const kp = $('keypad');
+      kp.innerHTML = '';
+      let holdTimer = null;
+      keypadKeys.forEach(k => {
+        const btn = document.createElement('button');
+        btn.className = 'key';
+        btn.innerHTML = `<span class="num">${k.d}</span><span class="letters">${k.l || '&nbsp;'}</span>`;
+        btn.addEventListener('click', (e) => {
+          spawnRipple(btn, e);
+          if (k.d === '0' && !holdTimer) {
+            state.number += '0';
+            updateDisplay();
+            if (state.activeCall) state.activeCall.sendDigits('0');
+          } else if (k.d !== '0') {
+            state.number += k.d;
+            updateDisplay();
+            if (state.activeCall) state.activeCall.sendDigits(k.d);
+          }
+        });
+        // Hold 0 for +
+        if (k.d === '0') {
+          btn.addEventListener('mousedown', () => {
+            holdTimer = setTimeout(() => { state.number += '+'; updateDisplay(); holdTimer = null; }, 500);
+          });
+          btn.addEventListener('mouseup', () => {
+            if (holdTimer) { clearTimeout(holdTimer); holdTimer = null; }
+          });
+          btn.addEventListener('mouseleave', () => {
+            if (holdTimer) { clearTimeout(holdTimer); holdTimer = null; }
+          });
+        }
+        kp.appendChild(btn);
+      });
+    }
+
+    function spawnRipple(el, e) {
+      const rect = el.getBoundingClientRect();
+      const r = document.createElement('span');
+      r.className = 'ripple';
+      const size = Math.max(rect.width, rect.height);
+      r.style.width = r.style.height = size + 'px';
+      r.style.left = (e.clientX - rect.left - size/2) + 'px';
+      r.style.top = (e.clientY - rect.top - size/2) + 'px';
+      el.appendChild(r);
+      setTimeout(() => r.remove(), 600);
+    }
+
+    function updateDisplay() {
+      const d = $('display');
+      if (state.number) {
+        d.textContent = formatPhoneDisplay(state.number);
+        d.classList.remove('empty');
+      } else {
+        d.textContent = 'Enter or paste a number';
+        d.classList.add('empty');
+      }
+      updateCallButton();
+    }
+
+    function updateCallButton() {
+      $('callBtn').disabled = !state.deviceReady || !state.number;
+    }
+
+    $('delBtn').addEventListener('click', () => {
+      state.number = state.number.slice(0, -1);
+      updateDisplay();
+    });
+
+    $('pasteBtn').addEventListener('click', async () => {
+      try {
+        const txt = await navigator.clipboard.readText();
+        state.number = cleanPhoneNumber(txt);
+        updateDisplay();
+        showToast('Pasted: ' + state.number);
+      } catch (e) {
+        showToast('Clipboard access denied');
+      }
+    });
+
+    // Keyboard support
+    document.addEventListener('keydown', (e) => {
+      if ($('modal').classList.contains('show')) return;
+      if ($('login').style.display !== 'none') return;
+      if (e.target.tagName === 'INPUT') return;
+
+      if (/^[0-9*#+]$/.test(e.key)) {
+        state.number += e.key;
+        updateDisplay();
+        if (state.activeCall && e.key !== '+') state.activeCall.sendDigits(e.key);
+      } else if (e.key === 'Backspace') {
+        state.number = state.number.slice(0, -1);
+        updateDisplay();
+      } else if (e.key === 'Enter') {
+        if (state.activeCall) return;
+        if (!$('callBtn').disabled) makeCall();
+      } else if (e.key === 'Escape' && state.activeCall) {
+        state.activeCall.disconnect();
+      }
+    });
+
+    // Paste directly into display
+    document.addEventListener('paste', (e) => {
+      if ($('login').style.display !== 'none') return;
+      if (e.target.tagName === 'INPUT') return;
+      const txt = (e.clipboardData || window.clipboardData).getData('text');
+      if (txt) {
+        state.number = cleanPhoneNumber(txt);
+        updateDisplay();
+      }
+    });
+
+    // ==================== CALLS ====================
+    $('callBtn').addEventListener('click', makeCall);
+    $('hangupBtn').addEventListener('click', () => {
+      if (state.activeCall) state.activeCall.disconnect();
+    });
+
+    async function makeCall() {
+      if (!state.device || !state.number) return;
+      const target = state.number;
+      try {
+        setStatus('Calling ' + formatPhoneDisplay(target), 'calling');
+        $('callBtn').style.display = 'none';
+        $('hangupBtn').style.display = 'flex';
+
+        state.activeCall = await state.device.connect({ params: { To: target } });
+
+        state.activeCall.on('accept', () => setStatus('In call · ' + formatPhoneDisplay(target), 'in-call'));
+        state.activeCall.on('disconnect', endCallUi);
+        state.activeCall.on('cancel', endCallUi);
+        state.activeCall.on('error', (err) => {
+          setStatus('Call error: ' + err.message, 'error');
+          endCallUi();
+        });
+      } catch (e) {
+        setStatus('Failed: ' + e.message, 'error');
+        $('callBtn').style.display = 'flex';
+        $('hangupBtn').style.display = 'none';
+      }
+    }
+
+    function endCallUi() {
+      setStatus('Ready', 'ready');
+      state.activeCall = null;
+      $('callBtn').style.display = 'flex';
+      $('hangupBtn').style.display = 'none';
+      // Refresh recents after a short delay so the status callback lands
+      setTimeout(loadRecents, 2000);
+    }
+
+    // ==================== TABS ====================
+    document.querySelectorAll('.tab').forEach(t => {
+      t.addEventListener('click', () => {
+        document.querySelectorAll('.tab').forEach(x => x.classList.remove('active'));
+        t.classList.add('active');
+        state.currentTab = t.dataset.tab;
+        $('tabTitle').textContent = state.currentTab === 'recents' ? 'Recent' : 'Contacts';
+        $('addContactBtn').style.display = state.currentTab === 'contacts' ? 'block' : 'none';
+        renderTab();
+      });
+    });
+
+    function renderTab() {
+      if (state.currentTab === 'recents') renderRecents();
+      else renderContacts();
+    }
+
+    // ==================== RECENTS ====================
+    async function loadRecents() {
+      try {
+        const data = await api('/api/calls');
+        state.recents = data.calls || [];
+        if (state.currentTab === 'recents') renderRecents();
+      } catch (e) { console.error(e); }
+    }
+
+    function renderRecents() {
+      const c = $('tabContent');
+      if (!state.recents.length) {
+        c.innerHTML = `
+          <div class="empty-state">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M20 15.5c-1.2 0-2.4-.2-3.6-.6-.3-.1-.7 0-1 .2l-2.2 2.2c-2.8-1.4-5.1-3.8-6.6-6.6l2.2-2.2c.3-.3.4-.7.2-1-.3-1.1-.5-2.3-.5-3.5 0-.6-.4-1-1-1H4c-.6 0-1 .4-1 1 0 9.4 7.6 17 17 17 .6 0 1-.4 1-1v-3.5c0-.6-.4-1-1-1z"/></svg>
+            <h3>No calls yet</h3>
+            <p>Your call history will appear here.</p>
+          </div>
+        `;
+        return;
+      }
+      c.innerHTML = state.recents.map(r => {
+        const cls = r.status === 'completed' ? 'completed' : (r.status === 'failed' || r.status === 'no-answer' || r.status === 'busy' ? 'failed' : '');
+        return `
+          <div class="list-item ${cls}" data-number="${r.to_number}">
+            <div class="item-icon">
+              <svg viewBox="0 0 24 24"><path d="M20 15.5c-1.2 0-2.4-.2-3.6-.6-.3-.1-.7 0-1 .2l-2.2 2.2c-2.8-1.4-5.1-3.8-6.6-6.6l2.2-2.2c.3-.3.4-.7.2-1-.3-1.1-.5-2.3-.5-3.5 0-.6-.4-1-1-1H4c-.6 0-1 .4-1 1 0 9.4 7.6 17 17 17 .6 0 1-.4 1-1v-3.5c0-.6-.4-1-1-1z"/></svg>
+            </div>
+            <div class="item-body">
+              <div class="item-primary">${formatPhoneDisplay(r.to_number)}</div>
+              <div class="item-secondary">
+                <span>${timeAgo(r.created_at)}</span>
+                ${r.duration_seconds ? '<span>·</span><span>' + formatDuration(r.duration_seconds) + '</span>' : ''}
+                ${r.status && r.status !== 'completed' ? '<span>·</span><span>' + r.status + '</span>' : ''}
+              </div>
+            </div>
+            <div class="item-actions">
+              <button class="item-btn" title="Redial" data-redial="${r.to_number}">
+                <svg viewBox="0 0 24 24" fill="currentColor"><path d="M20 15.5c-1.2 0-2.4-.2-3.6-.6-.3-.1-.7 0-1 .2l-2.2 2.2c-2.8-1.4-5.1-3.8-6.6-6.6l2.2-2.2c.3-.3.4-.7.2-1-.3-1.1-.5-2.3-.5-3.5 0-.6-.4-1-1-1H4c-.6 0-1 .4-1 1 0 9.4 7.6 17 17 17 .6 0 1-.4 1-1v-3.5c0-.6-.4-1-1-1z"/></svg>
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+      c.querySelectorAll('.list-item').forEach(item => {
+        item.addEventListener('click', (e) => {
+          if (e.target.closest('.item-actions')) return;
+          state.number = item.dataset.number;
+          updateDisplay();
+        });
+      });
+      c.querySelectorAll('[data-redial]').forEach(b => {
+        b.addEventListener('click', (e) => {
+          e.stopPropagation();
+          state.number = b.dataset.redial;
+          updateDisplay();
+          if (!$('callBtn').disabled) makeCall();
+        });
+      });
+    }
+
+    // ==================== CONTACTS ====================
+    async function loadContacts() {
+      try {
+        const data = await api('/api/contacts');
+        state.contacts = data.contacts || [];
+        if (state.currentTab === 'contacts') renderContacts();
+      } catch (e) { console.error(e); }
+    }
+
+    function renderContacts() {
+      const c = $('tabContent');
+      if (!state.contacts.length) {
+        c.innerHTML = `
+          <div class="empty-state">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+            <h3>No contacts yet</h3>
+            <p>Add contacts for quick dialing.</p>
+          </div>
+        `;
+        return;
+      }
+      c.innerHTML = state.contacts.map(ct => `
+        <div class="list-item" data-number="${ct.phone_number}">
+          <div class="item-icon">
+            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 12c2.2 0 4-1.8 4-4s-1.8-4-4-4-4 1.8-4 4 1.8 4 4 4zm0 2c-2.7 0-8 1.3-8 4v2h16v-2c0-2.7-5.3-4-8-4z"/></svg>
+          </div>
+          <div class="item-body">
+            <div class="item-primary" style="font-family:inherit;font-weight:500;">${ct.name}</div>
+            <div class="item-secondary"><span style="font-family:'JetBrains Mono',monospace;">${formatPhoneDisplay(ct.phone_number)}</span></div>
+          </div>
+          <div class="item-actions">
+            <button class="item-btn" title="Call" data-redial="${ct.phone_number}">
+              <svg viewBox="0 0 24 24" fill="currentColor"><path d="M20 15.5c-1.2 0-2.4-.2-3.6-.6-.3-.1-.7 0-1 .2l-2.2 2.2c-2.8-1.4-5.1-3.8-6.6-6.6l2.2-2.2c.3-.3.4-.7.2-1-.3-1.1-.5-2.3-.5-3.5 0-.6-.4-1-1-1H4c-.6 0-1 .4-1 1 0 9.4 7.6 17 17 17 .6 0 1-.4 1-1v-3.5c0-.6-.4-1-1-1z"/></svg>
+            </button>
+            <button class="item-btn" title="Delete" data-delete="${ct.id}">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-2 14a2 2 0 01-2 2H9a2 2 0 01-2-2L5 6"/></svg>
+            </button>
+          </div>
+        </div>
+      `).join('');
+      c.querySelectorAll('.list-item').forEach(item => {
+        item.addEventListener('click', (e) => {
+          if (e.target.closest('.item-actions')) return;
+          state.number = item.dataset.number;
+          updateDisplay();
+        });
+      });
+      c.querySelectorAll('[data-redial]').forEach(b => {
+        b.addEventListener('click', (e) => {
+          e.stopPropagation();
+          state.number = b.dataset.redial;
+          updateDisplay();
+          if (!$('callBtn').disabled) makeCall();
+        });
+      });
+      c.querySelectorAll('[data-delete]').forEach(b => {
+        b.addEventListener('click', async (e) => {
+          e.stopPropagation();
+          if (!confirm('Delete this contact?')) return;
+          try {
+            await api('/api/contacts?id=' + b.dataset.delete, { method: 'DELETE' });
+            loadContacts();
+            showToast('Contact deleted');
+          } catch (e) { showToast(e.message); }
+        });
+      });
+    }
+
+    // ==================== ADD CONTACT MODAL ====================
+    $('addContactBtn').addEventListener('click', () => {
+      $('contactName').value = '';
+      $('contactPhone').value = state.number || '';
+      $('modal').classList.add('show');
+      $('contactName').focus();
+    });
+    $('modalCancel').addEventListener('click', () => $('modal').classList.remove('show'));
+    $('modalSave').addEventListener('click', async () => {
+      const name = $('contactName').value.trim();
+      const phone = cleanPhoneNumber($('contactPhone').value);
+      if (!name || !phone) return showToast('Name and number required');
+      try {
+        await api('/api/contacts', {
+          method: 'POST',
+          body: JSON.stringify({ name, phone_number: phone }),
+        });
+        $('modal').classList.remove('show');
+        loadContacts();
+        showToast('Contact added');
+      } catch (e) { showToast(e.message); }
+    });
+
+    // ==================== BOOT ====================
+    renderKeypad();
+    if (state.token) enterApp();
+  </script>
+</body>
+</html>

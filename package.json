@@ -1,0 +1,12 @@
+{
+  "name": "vrynt-dialer",
+  "version": "2.0.0",
+  "description": "Vrynt Lab browser dialer — Twilio + Supabase.",
+  "private": true,
+  "dependencies": {
+    "twilio": "^4.23.0",
+    "@supabase/supabase-js": "^2.45.0",
+    "bcryptjs": "^2.4.3",
+    "jsonwebtoken": "^9.0.2"
+  }
+}
