@@ -203,6 +203,198 @@
       .main { grid-template-columns: 1fr; overflow-y: auto; }
     }
 
+    /* ---------- Mobile phones (768px and below) ---------- */
+    @media (max-width: 768px) {
+      /* Allow natural page scrolling on mobile */
+      html, body {
+        overflow: auto;
+        height: auto;
+        min-height: 100%;
+      }
+      /* iOS: use dynamic viewport height where supported */
+      @supports (min-height: 100dvh) {
+        html, body { min-height: 100dvh; }
+      }
+
+      /* Kill tap flash + let taps feel snappy */
+      * { -webkit-tap-highlight-color: transparent; }
+      button, .key, .list-item, .tab, .user-chip {
+        touch-action: manipulation;
+      }
+
+      /* Lighten heavy backdrop blurs — big perf win on mobile */
+      .bg::before, .bg::after { filter: blur(80px); opacity: 0.3; }
+      .login-card, .panel {
+        backdrop-filter: blur(12px) saturate(160%);
+        -webkit-backdrop-filter: blur(12px) saturate(160%);
+      }
+
+      /* App shell: flex column with natural height */
+      .app {
+        display: flex;
+        flex-direction: column;
+        height: auto;
+        min-height: 100vh;
+      }
+      @supports (min-height: 100dvh) {
+        .app { min-height: 100dvh; }
+      }
+
+      /* Compact sticky top bar with iPhone notch support */
+      .topbar {
+        padding: 0 12px;
+        padding-top: env(safe-area-inset-top);
+        height: calc(56px + env(safe-area-inset-top));
+        position: sticky;
+        top: 0;
+        z-index: 20;
+        flex-shrink: 0;
+      }
+      .topbar-left { gap: 8px; }
+      .brand-mark { width: 30px; height: 30px; border-radius: 8px; }
+      .brand-mark svg { width: 16px; height: 16px; }
+      .brand-text { font-size: 15px; }
+      .status-pill {
+        padding: 3px 8px;
+        font-size: 10px;
+        max-width: 140px;
+      }
+      .status-pill > span:last-child {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .user-name { display: none; }
+      .user-chip { padding: 3px; }
+      .avatar { width: 30px; height: 30px; font-size: 13px; }
+
+      /* Main content area - flow naturally, allow scroll */
+      .main {
+        padding: 12px;
+        padding-bottom: calc(16px + env(safe-area-inset-bottom));
+        gap: 12px;
+        overflow: visible;
+        flex: 1;
+      }
+
+      /* Panels stack and grow with content */
+      .panel {
+        padding: 16px;
+        border-radius: 16px;
+        overflow: visible;
+        flex-shrink: 0;
+      }
+
+      /* Number display - bigger, easier to read */
+      .display {
+        font-size: 26px;
+        padding: 16px 12px;
+        min-height: 72px;
+        margin-bottom: 14px;
+      }
+      .display.empty { font-size: 14px; }
+
+      /* Keypad - bigger touch targets */
+      .keypad {
+        gap: 8px;
+        margin-bottom: 14px;
+      }
+      .key {
+        padding: 16px 10px;
+        min-height: 62px;
+      }
+      .key .num { font-size: 24px; }
+      .key .letters { font-size: 9px; letter-spacing: 1.5px; }
+
+      /* Action buttons - meatier for thumbs */
+      .btn-icon {
+        width: 54px;
+        height: 54px;
+      }
+      .btn-icon svg { width: 20px; height: 20px; }
+      .btn-call {
+        height: 54px;
+        font-size: 15px;
+      }
+      .btn-call svg { width: 18px; height: 18px; }
+
+      .paste-hint { font-size: 10px; margin-top: 8px; }
+      .paste-hint kbd { display: none; }
+
+      /* Recents / contacts panel */
+      .tab-content {
+        max-height: none;
+        overflow: visible;
+        padding-right: 0;
+      }
+      .tab {
+        padding: 10px 8px;
+        font-size: 13px;
+      }
+      .tab-header { margin-bottom: 10px; }
+      .tab-header h2 { font-size: 12px; }
+      .btn-add { padding: 6px 10px; font-size: 12px; }
+
+      /* List items - bigger, always-visible actions */
+      .list-item {
+        padding: 12px 8px;
+        gap: 10px;
+      }
+      .list-item .item-icon {
+        width: 40px; height: 40px;
+      }
+      .list-item .item-icon svg { width: 18px; height: 18px; }
+      .list-item .item-primary { font-size: 15px; }
+      .list-item .item-secondary { font-size: 11px; }
+      .list-item .item-actions { opacity: 1; }
+      .item-btn {
+        width: 40px; height: 40px;
+      }
+      .item-btn svg { width: 16px; height: 16px; }
+
+      /* Login screen - full width on tiny screens */
+      .login-wrap { padding: 16px; }
+      .login-card { padding: 28px 22px; border-radius: 18px; }
+      .field label { font-size: 10px; }
+      .field input {
+        font-size: 16px;   /* 16px prevents iOS input-focus zoom */
+        padding: 14px;
+      }
+      .btn-primary {
+        font-size: 15px;
+        padding: 15px;
+      }
+
+      /* Modal - room to breathe */
+      .modal-backdrop { padding: 16px; }
+      .modal { padding: 20px; border-radius: 14px; }
+      .modal h3 { font-size: 15px; }
+      .modal .field input { font-size: 16px; }
+
+      /* Toast - respect safe area */
+      .toast {
+        bottom: calc(20px + env(safe-area-inset-bottom));
+        font-size: 12px;
+        padding: 10px 14px;
+      }
+    }
+
+    /* ---------- Very small phones (400px and below) ---------- */
+    @media (max-width: 400px) {
+      .brand-text { display: none; }
+      .status-pill { max-width: 110px; }
+      .main { padding: 10px; gap: 10px; }
+      .panel { padding: 14px; }
+      .display { font-size: 22px; padding: 14px 10px; }
+      .keypad { gap: 6px; }
+      .key { padding: 14px 8px; min-height: 56px; }
+      .key .num { font-size: 22px; }
+      .btn-call span { display: none; }
+      .btn-call { padding: 0; }
+      .btn-icon { width: 48px; height: 48px; }
+      .btn-call { height: 48px; }
+    }
+
     .panel {
       background: rgba(23, 23, 31, 0.6);
       backdrop-filter: blur(20px) saturate(180%);
